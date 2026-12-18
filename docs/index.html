@@ -9,7 +9,14 @@
   <meta property="og:description" content="Committed attacks. Clean HUD. One-click Tampermonkey install with auto-updates.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://crzx1337.github.io/slithermind/">
-  <meta property="og:image" content="https://raw.githubusercontent.com/CRZX1337/slithermind/main/docs/assets/banner.svg">
+  <meta property="og:image" content="https://crzx1337.github.io/slithermind/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SlitherMind AI — Tampermonkey userscript for slither.io with auto-updates">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SlitherMind AI — slither.io userscript">
+  <meta name="twitter:description" content="Committed attacks. Clean HUD. One-click Tampermonkey install with auto-updates.">
+  <meta name="twitter:image" content="https://crzx1337.github.io/slithermind/assets/og.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%235b4bff'/%3E%3Cstop offset='1' stop-color='%233fe0c5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070a18'/%3E%3Cpath d='M12 44c10-18 16 10 26-6s10-14 16-12' fill='none' stroke='url(%23g)' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='51' cy='25' r='4' fill='%23e9faff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -237,6 +244,7 @@
     .install-card .btn-primary { padding: 17px 25px; font-size: 16.5px; margin-bottom: 14px; }
     .url-box { display: flex; align-items: center; gap: 10px; background: rgba(4, 8, 20, 0.7); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; color: #b9c6ee; font-size: 11.5px; overflow-wrap: anywhere; }
     .url-box .mono { font-size: 11.5px; }
+    .install-card .fallback { margin: 12px 0 0; color: var(--faint); font-size: 12px; line-height: 1.55; }
     .steps-card { display: flex; flex-direction: column; gap: 12px; }
     .step { display: flex; gap: 13px; align-items: flex-start; padding: 15px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(15, 23, 52, 0.6); }
     .step b.n { width: 26px; height: 26px; border-radius: 8px; background: rgba(63, 224, 197, 0.12); border: 1px solid rgba(63, 224, 197, 0.3); color: #a5f5e7; display: grid; place-items: center; flex: none; font-size: 12px; }
@@ -254,6 +262,7 @@
     .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
     .foot-links a:hover { color: #fff; }
     .disclaimer { max-width: 760px; margin-top: 20px; line-height: 1.65; }
+    .disclaimer a { color: #b9c6ee; text-decoration: underline; }
 
     @media (max-width: 960px) {
       .hero-grid, .install-shell, .split { grid-template-columns: 1fr; }
@@ -371,7 +380,7 @@
         </div>
         <div class="strip-item">
           <span class="strip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9M18 3v4h-4M6 21v-4h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <div><b>Built-in auto-update</b><span><span class="mono">@updateURL</span> and <span class="mono">@downloadURL</span> point at <span class="mono">main</span>.</span></div>
+          <div><b>Built-in auto-update</b><span><span class="mono">@updateURL</span> checks the lightweight <span class="mono">.meta.js</span> on <span class="mono">main</span>; <span class="mono">@downloadURL</span> serves the full script.</span></div>
         </div>
         <div class="strip-item">
           <span class="strip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.4 3 8.2 7 9.5 4-1.3 7-5.1 7-9.5V6l-7-3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m9 12 2 2 4-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -489,7 +498,7 @@
       <div class="wrap">
         <div class="section-kicker">Get started</div>
         <h2>Install once. Stay updated.</h2>
-        <p class="section-lead">Tampermonkey reads the updater fields in the script header. New versions on <span class="mono">main</span> arrive automatically.</p>
+        <p class="section-lead">Tampermonkey reads the updater fields in the script header. <span class="mono">@updateURL</span> checks the latest <span class="mono">@version</span> in <span class="mono">slither-ai-bot.meta.js</span>, and <span class="mono">@downloadURL</span> fetches new versions from <span class="mono">main</span> automatically.</p>
         <div class="install-shell">
           <div class="install-card">
             <h3>Install SlitherMind AI</h3>
@@ -499,6 +508,7 @@
               Install with Tampermonkey
             </a>
             <div class="url-box"><span class="mono">https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js</span></div>
+            <p class="fallback">If the script opens as plain text instead of Tampermonkey: open the Tampermonkey dashboard, go to <b>Utilities → Install from URL</b>, paste the link above, and confirm the install.</p>
           </div>
           <div class="steps-card">
             <div class="step"><b class="n">1</b><div><h4>Install Tampermonkey</h4><p>Get the extension from <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">tampermonkey.net</a> for Chrome, Edge, Firefox, Opera, or Safari.</p></div></div>
@@ -506,9 +516,9 @@
             <div class="step"><b class="n">3</b><div><h4>Confirm and play</h4><p>Click <b>Install</b>, open slither.io, and press Play. The SlitherMind panel appears in the top-left corner.</p></div></div>
             <div class="update-box">
               <h4><i></i> Automatic updates</h4>
-              <p>Both updater URLs point at the latest script on the <span class="mono">main</span> branch. Tampermonkey compares <span class="mono">@version</span> and updates when it increases.</p>
+              <p><span class="mono">@updateURL</span> checks the lightweight <span class="mono">.meta.js</span> for the latest <span class="mono">@version</span>. When it is newer, Tampermonkey downloads the full script from <span class="mono">@downloadURL</span>.</p>
               <pre><span style="color:#8fa4ff">// @version</span>      2.1.0
-<span style="color:#8fa4ff">// @updateURL</span>    https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js
+<span style="color:#8fa4ff">// @updateURL</span>    https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.meta.js
 <span style="color:#8fa4ff">// @downloadURL</span>  https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js</pre>
             </div>
           </div>
@@ -530,10 +540,11 @@
           <a href="https://github.com/CRZX1337/slithermind" target="_blank" rel="noopener">GitHub</a>
           <a href="https://github.com/CRZX1337/slithermind/blob/main/README.md" target="_blank" rel="noopener">README</a>
           <a href="https://github.com/CRZX1337/slithermind/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+          <a href="https://github.com/CRZX1337/slithermind/blob/main/NOTICE.md" target="_blank" rel="noopener">Credits &amp; NOTICE</a>
           <a href="https://github.com/CRZX1337/slithermind/issues" target="_blank" rel="noopener">Issues</a>
         </div>
       </div>
-      <p class="disclaimer">SlitherMind is an independent project and is not affiliated with slither.io, Tampermonkey, or the original Slither.io Bot authors. Use it responsibly and follow the game's terms of service and your local rules. © 2026 CRZX1337.</p>
+      <p class="disclaimer">SlitherMind is an independent project and is not affiliated with slither.io, Tampermonkey, or the original Slither.io Bot authors. Use it responsibly and follow the game's terms of service and your local rules. Original SlitherMind code and documentation are MIT licensed; shared helper code is credited in <a href="https://github.com/CRZX1337/slithermind/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE.md</a>. © 2026 CRZX1337.</p>
     </div>
   </footer>
 </body>

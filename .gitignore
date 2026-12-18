@@ -1,8 +1,3 @@
-# Local workspace files (not part of the published project)
-ntlmod-pub/
-slither.io.autoplay.js
-.freebuff/
-
 # OS and editor files
 .DS_Store
 Thumbs.db

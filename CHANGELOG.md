@@ -11,7 +11,8 @@ All notable changes to SlitherMind are documented in this file. The format follo
 - Safe flank hold for Hunter and higher aggression, plus a short cooldown after an aborted attack.
 - Hunter memory and hazard survey in the rebuilt threat model.
 - HUD and `slitherMind.state` reporting for intent, attack target ID, and last abort reason.
-- Tampermonkey updater metadata (`@updateURL`, `@downloadURL`) and public project documentation.
+- Tampermonkey updater metadata (`@updateURL` to a lightweight `slither-ai-bot.meta.js`, `@downloadURL` to the full `slither-ai-bot.user.js`) and public project documentation.
+- 1200×630 PNG social preview, landing-page install fallback, and repository validation workflow.
 
 ### Changed
 

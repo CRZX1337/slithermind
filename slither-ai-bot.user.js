@@ -7,7 +7,7 @@
 // @license      MIT
 // @homepageURL  https://github.com/CRZX1337/slithermind
 // @supportURL   https://github.com/CRZX1337/slithermind/issues
-// @updateURL    https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js
+// @updateURL    https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.meta.js
 // @downloadURL  https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js
 // @match        *://slither.io/*
 // @match        *://slither.com/io*

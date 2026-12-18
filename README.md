@@ -42,12 +42,12 @@ SlitherMind ships with Tampermonkey update metadata in its userscript header:
 
 ```javascript
 // @version      2.1.0
-// @updateURL    https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js
+// @updateURL    https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.meta.js
 // @downloadURL  https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js
 ```
 
-- Tampermonkey checks `@updateURL` automatically and compares the new `@version` with your installed version.
-- When a newer version is published on `main`, Tampermonkey downloads it from `@downloadURL` and updates the script.
+- Tampermonkey fetches the lightweight `slither-ai-bot.meta.js` from `@updateURL` and compares its `@version` with your installed version.
+- When a newer version is published on `main`, Tampermonkey downloads the full script from `@downloadURL` and updates the installed copy.
 - To check manually, open the Tampermonkey dashboard, open the SlitherMind settings, and choose **Check for updates**.
 - To force a fresh install, click the install button again.
 
@@ -77,10 +77,10 @@ Use the **Aggression** slider to tune behavior between cautious and highly aggre
 
 ## Panel and console API
 
-The panel sits in the top-left corner while a match is active:
+The panel sits in the top-left corner on slither.io. Before a match starts it shows WAITING/STANDBY; it becomes active when a match begins:
 
 - **Presets** — Safe, Balanced, Hunter, Farmer
-- **Fine tuning** — Aggression (`GREED`), Margin, Look time, Head horizon, Enemy boost assume, Attack range, Plan weight, Remains multiplier
+- **Fine tuning** — Aggression (`GREED`), Safety margin, Look ahead (s), Head predict (s), Enemy boost fear, Attack range, Food route pull, Remains priority
 - **Toggles** — Bot on/off, Auto respawn
 - **Actions** — Defaults, Report, Clear stats
 - **HUD note** — live intent, attack target ID, and last abort reason
@@ -127,10 +127,12 @@ It checks:
 
 - valid userscript metadata and semver `@version`
 - `VERSION` inside the script matches `@version`
-- `@updateURL` / `@downloadURL` point to the published `main` userscript
+- `slither-ai-bot.meta.js` matches the userscript metadata block
+- `@updateURL` points to `slither-ai-bot.meta.js` and `@downloadURL` to the published `main` userscript
 - required `@match` rules and `@grant none`
 - JavaScript syntax of the userscript
-- install links in `README.md` and `docs/index.html`
+- install links, version strings, preset values, and panel slider labels in `README.md`, `docs/index.html`, and the banner
+- local page links/anchors and the 1200×630 PNG social preview
 
 Offline simulation and unit tests were used during development. They are not a guarantee of behavior in the live game; test in your browser after installing.
 
@@ -139,9 +141,11 @@ Offline simulation and unit tests were used during development. They are not a g
 ```text
 .
 ├── slither-ai-bot.user.js      # installable userscript (built from main)
+├── slither-ai-bot.meta.js      # lightweight Tampermonkey update check header
 ├── docs/index.html             # landing page with one-click install
 ├── docs/assets/banner.svg      # repository banner
-├── scripts/validate.js         # metadata, link and syntax checks
+├── docs/assets/og.png          # 1200×630 social preview
+├── scripts/validate.js         # metadata, docs, link, asset and syntax checks
 ├── .github/workflows/validate.yml
 ├── CHANGELOG.md
 ├── LICENSE
@@ -150,10 +154,12 @@ Offline simulation and unit tests were used during development. They are not a g
 
 ## Credits and provenance
 
-SlitherMind started as a fork of the community **slither-bot v3.3** userscript. The game-state reader, collision/path helpers, and food-route helpers are shared with that lineage; the decision core, attack planner, hunter memory, presets, HUD, panel, and release tooling were rewritten for SlitherMind. See [NOTICE.md](NOTICE.md) for upstream credits and license notes.
+SlitherMind started as a fork of [abd3lraouf/slither-bot](https://github.com/abd3lraouf/slither-bot) **v3.3** (commit `4062967`). The game-state reader, collision/path helpers, and food-route helpers are shared with that upstream; the decision core, attack planner, hunter memory, presets, HUD, panel, updater metadata, and release tooling were rewritten for SlitherMind.
+
+The upstream repository had no `LICENSE` file and no explicit license statement in its README at the time of publication. Its shared helper code therefore remains the property of its original author, while SlitherMind's original code and documentation are MIT licensed. See [NOTICE.md](NOTICE.md) for the exact links, commit, and license notes.
 
 SlitherMind is an independent project. It is not affiliated with slither.io, Tampermonkey, or the original Slither.io Bot authors. Use it responsibly and follow the game's terms of service and your local rules.
 
 ## License
 
-[MIT](LICENSE) © 2026 CRZX1337
+SlitherMind's original code and documentation: [MIT](LICENSE) © 2026 CRZX1337. Shared upstream helper code is excluded from that grant and credited in [NOTICE.md](NOTICE.md).

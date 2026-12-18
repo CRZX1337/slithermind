@@ -1,16 +1,26 @@
 # Credits and provenance
 
-SlitherMind started as a fork of the community **slither-bot v3.3** slither.io userscript.
+SlitherMind started as a fork of the community **slither-bot v3.3** userscript. This file records the direct upstream source and the license status of the shared code.
+
+## Direct upstream
+
+- **Project:** slither-bot v3.3
+- **Author:** abd3lraouf
+- **Repository:** https://github.com/abd3lraouf/slither-bot
+- **Version file:** https://github.com/abd3lraouf/slither-bot/blob/main/versions/slither_bot_v3.3.js
+- **Commit:** `406296785a10398d8783eb74e2c2d598a729d72b` (2026-12-14)
+
+At the time of this notice, the upstream repository had no `LICENSE` file and no explicit license statement in its README. No license is asserted here over the shared helper code: it remains the property of its original author. The MIT license in this repository's [LICENSE](LICENSE) applies only to original SlitherMind code and documentation. If you are the upstream author and would like attribution or licensing adjusted, please open an issue in this repository.
 
 ## Shared parts
 
-The following helper areas remain based on the slither-bot v3.3 lineage:
+The following helper areas remain based on slither-bot v3.3:
 
 - game-state reading
 - collision and path-grid helpers
 - food-route helpers
 
-The following parts were rewritten for SlitherMind:
+## Rewritten for SlitherMind
 
 - intent-based decision core
 - attack planner with target locks, flank holds, cooldowns, and abort reasons
@@ -18,17 +28,15 @@ The following parts were rewritten for SlitherMind:
 - preset playstyles and fine-tuning panel
 - HUD, statistics, console API, updater metadata, and release tooling
 
-## Slither.io Bot lineage
+## Wider slither.io bot ecosystem
 
-The original Slither.io Bot ecosystem includes work by:
+For context, the broader community includes earlier projects such as:
 
 - **Ermiya Eskandary & Théophile Cailliau** and contributors — [ermiyaeskandary/Slither.io-bot](https://github.com/ermiyaeskandary/Slither.io-bot) (MPL-2.0)
 - **Jesse Miller, Alexey Korepanov, Ermiya Eskandary, Théophile Cailliau** and contributors — [j-c-m/Slither.io-bot](https://github.com/j-c-m/Slither.io-bot) (MIT)
 - **nkalupahana** — [nkalupahana/slither.io-bot](https://github.com/nkalupahana/slither.io-bot) (GPL-3.0)
 
-These projects and their contributors are credited for the shared helper code and the foundation of the userscript concept. Their code remains under its original license; see the linked repositories for the full license texts and copyright notices.
-
-SlitherMind's own code and documentation are released under the [MIT License](LICENSE).
+These projects are credited as part of the slither.io bot lineage; they are not claimed as direct sources of SlitherMind files. Their code remains under their original licenses; see the linked repositories for the full license texts.
 
 ## Trademarks
 

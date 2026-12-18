@@ -41,7 +41,7 @@ https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.
 SlitherMind ships with Tampermonkey update metadata in its userscript header:
 
 ```javascript
-// @version      2.1.0
+// @version      2.2.0
 // @updateURL    https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.meta.js
 // @downloadURL  https://raw.githubusercontent.com/CRZX1337/slithermind/main/slither-ai-bot.user.js
 ```
@@ -61,6 +61,7 @@ SlitherMind ships with Tampermonkey update metadata in its userscript header:
 - **Smart food routes** — evaluates pellet clusters, remains piles, travel time, and rival reachability.
 - **Presets and live tuning** — Safe, Balanced, Hunter, and Farmer presets plus eight fine-tuning sliders.
 - **Compact HUD** — length, rank, kills, free space, enclosure, hunter count, food, tick time, current intent, target, and last abort reason. Click the title to fold.
+- **Run analytics and export** — every saved run records the preset and tuning snapshot, death cause, attack starts and abort reasons, kills by mode, feast episodes, mode time, length gain by mode, boost use, stalls, and the last 100 ticks. `slitherMind.report()` summarizes the runs. The panel **Export** button or `slitherMind.exportStats()` downloads them as JSON; `slitherMind.importStats(json)` validates and restores a saved file.
 - **Auto respawn and match stats** — saves recent runs in localStorage; inspect stats with `slitherMind.report()`.
 - **Standalone and quiet** — no mod menu, no skins, no canvas overlay, no global hotkeys, no external requests, and `@grant none`.
 
@@ -82,13 +83,15 @@ The panel sits in the top-left corner on slither.io. Before a match starts it sh
 - **Presets** — Safe, Balanced, Hunter, Farmer
 - **Fine tuning** — Aggression (`GREED`), Safety margin, Look ahead (s), Head predict (s), Enemy boost fear, Attack range, Food route pull, Remains priority
 - **Toggles** — Bot on/off, Auto respawn
-- **Actions** — Defaults, Report, Clear stats
+- **Actions** — Defaults, Report, Export, Clear stats
 - **HUD note** — live intent, attack target ID, and last abort reason
 
 Console helpers:
 
 ```javascript
-slitherMind.report();                 // table with overall and per-version stats
+slitherMind.report();                 // summary tables + death causes, mode shares, gain per mode, attack conversion
+slitherMind.exportStats();            // JSON string with all saved runs
+slitherMind.importStats(json);        // validate and replace saved runs; returns { games, best }
 slitherMind.applyPreset('hunter');    // switch preset at runtime
 slitherMind.state;                    // last decision: mode, strat, intent, targetId, abort, ...
 slitherMind.game;                     // current match tuning data
@@ -99,7 +102,7 @@ slitherMind.stop();                   // remove panel, styles, listeners, and gl
 
 `window.slitherBot` is an alias for `window.slitherMind`.
 
-Settings are stored in `localStorage` as `slitherMindCfg`. Match history is stored as `slitherMindStats` (legacy `slitherBotCfg` / `slitherBotStats` data is migrated on first load).
+Settings are stored in `localStorage` as `slitherMindCfg`. Match history is stored as `slitherMindStats` (legacy `slitherBotCfg` / `slitherBotStats` data is migrated on first load; the newest 40 runs are kept). Exported JSON files use `format: "slithermind-stats"` and can be loaded on another browser with `slitherMind.importStats(json)`. Imports use a strict schema: malformed entries and values are dropped, unknown counter keys and presets are ignored, and at most 40 runs are kept. Kills are attributed to `ATTACK` when they happen within 1.5 s of an attack lock; treat `killsByMode` as a tuning signal, not an exact score.
 
 ## How it works
 
@@ -115,26 +118,18 @@ SlitherMind is a single standalone userscript. Each tick it reads game state, fo
 
 Abort reasons exposed in `slitherMind.state.abort`: `target_lost`, `too_big`, `out_of_range`, `expired`, `too_long`, `no_cut`, `no_safe_line`, `disabled`.
 
-## Validation
+## Validation and tests
 
-The repository includes a dependency-free validation script and a GitHub Actions workflow that runs on every push and pull request:
+The repository includes dependency-free validation and simulation scripts. A GitHub Actions workflow runs both on every push and pull request:
 
 ```bash
 bun scripts/validate.js
+bun scripts/sim-test.js
 ```
 
-It checks:
+`validate.js` checks metadata, version sync, updater URLs, JavaScript syntax, install links, preset values, slider labels, local page links, and the social preview PNG.
 
-- valid userscript metadata and semver `@version`
-- `VERSION` inside the script matches `@version`
-- `slither-ai-bot.meta.js` matches the userscript metadata block
-- `@updateURL` points to `slither-ai-bot.meta.js` and `@downloadURL` to the published `main` userscript
-- required `@match` rules and `@grant none`
-- JavaScript syntax of the userscript
-- install links, version strings, preset values, and panel slider labels in `README.md`, `docs/index.html`, and the banner
-- local page links/anchors and the 1200×630 PNG social preview
-
-Offline simulation and unit tests were used during development. They are not a guarantee of behavior in the live game; test in your browser after installing.
+`sim-test.js` loads the real userscript in a simulated browser and game world. It checks the core intents (FEED, FEAST, EVADE, ESCAPE, COIL, PANIC), selects CUT, INTERCEPT, ENCIRCLE, and STALK in the attack planner, verifies attack and feast telemetry, tests run reports plus JSON export/import validation, exercises the panel Export button, and checks auto respawn. It is still an offline simulation and not a guarantee of behavior in the live game; test in your browser after installing.
 
 ## Project layout
 
@@ -146,6 +141,7 @@ Offline simulation and unit tests were used during development. They are not a g
 ├── docs/assets/banner.svg      # repository banner
 ├── docs/assets/og.png          # 1200×630 social preview
 ├── scripts/validate.js         # metadata, docs, link, asset and syntax checks
+├── scripts/sim-test.js         # offline simulation and unit checks
 ├── .github/workflows/validate.yml
 ├── CHANGELOG.md
 ├── LICENSE

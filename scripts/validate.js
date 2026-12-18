@@ -55,6 +55,7 @@ const changelog = read('CHANGELOG.md');
 const license = read('LICENSE');
 const landing = read('docs/index.html');
 const banner = read('docs/assets/banner.svg');
+const workflow = read('.github/workflows/validate.yml');
 
 // --- userscript metadata ---
 const { block, meta } = parseMeta(script);
@@ -185,6 +186,14 @@ check(notice.includes('https://github.com/abd3lraouf/slither-bot'), 'NOTICE.md i
 check(notice.includes('slither-bot v3.3') && notice.includes('406296785a10398d8783eb74e2c2d598a729d72b'), 'NOTICE.md is missing the exact upstream version or commit');
 check(/no `LICENSE` file/i.test(notice), 'NOTICE.md must record the upstream license status');
 check(changelog.includes(`[${version}]`), 'CHANGELOG.md has no entry for the current version');
+
+// --- analytics docs and offline simulation suite ---
+check(fs.existsSync(path.join(ROOT, 'scripts/sim-test.js')), 'missing file: scripts/sim-test.js');
+check(readme.includes('slitherMind.exportStats()'), 'README.md does not document exportStats()');
+check(readme.includes('slitherMind.importStats(json)'), 'README.md does not document importStats(json)');
+check(readme.includes('bun scripts/sim-test.js'), 'README.md does not document the simulation test command');
+check(workflow.includes('bun scripts/sim-test.js'), 'validate.yml does not run scripts/sim-test.js');
+check(landing.includes('JSON export'), 'docs/index.html does not mention JSON export');
 
 if (errors.length) {
   console.error('Validation failed:');

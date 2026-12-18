@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SlitherMind AI
 // @namespace    https://github.com/CRZX1337/slithermind
-// @version      2.1.0
+// @version      2.2.0
 // @description  Standalone slither.io AI with an intent-based planner, committed aggressive attacks, hunter tracking, food route planner, preset playstyles and a compact control panel.
 // @author       CRZX1337
 // @license      MIT
@@ -16,7 +16,7 @@
 // @grant        none
 // ==/UserScript==
 //
-// SlitherMind 2.1 - standalone AI bot for slither.io. Started as a fork of slither-bot v3.3;
+// SlitherMind 2.2 - standalone AI bot for slither.io. Started as a fork of slither-bot v3.3;
 // the decision core, attack planner, hunter memory, playstyle presets and panel are rewritten here.
 // Shared with slither-bot v3.3: game state reading, collision/path grid helpers and food route helpers
 // (about half of the file lines). The old attack/decision functions are removed; the decision core is new.
@@ -30,7 +30,7 @@
 (() => {
   'use strict';
   const W = (typeof unsafeWindow !== 'undefined' ? unsafeWindow : window);
-  const VERSION = '2.1.0';
+  const VERSION = '2.2.0';
   const prevBot = W.slitherMind || W.slitherBot;
   if (prevBot && prevBot.stop) prevBot.stop();
 
@@ -962,18 +962,171 @@
 
   // ---------------- stats ----------------
   // per-game results persist in localStorage so traces survive a reload / closed tab
-  const LS_KEY = 'slitherMindStats';
+  const LS_KEY = 'slitherMindStats', GAME_LIMIT = 40;
+  const MODES = ['FEED', 'FEAST', 'EVADE', 'PANIC', 'ATTACK', 'COIL', 'ESCAPE'];
+  const ABORT_REASONS = ['target_lost', 'too_big', 'out_of_range', 'expired', 'too_long', 'no_cut', 'no_safe_line', 'disabled', 'unknown'];
+  const DEATH_CAUSES = ['lag', 'edge', 'encircled', 'cutoff', 'body', 'unknown'];
+  const PRESET_NAMES = ['safe', 'balanced', 'hunter', 'farmer', 'custom', 'unknown'];
+  const SETUP_NUM_KEYS = ['GREED', 'MARGIN', 'LOOK_TIME', 'HEAD_HORIZON', 'ENEMY_BOOST_ASSUME', 'ATTACK_RANGE', 'PLAN_W', 'REMAINS_MULT'];
+  const dict = () => Object.create(null);
+  const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const numOk = (v, max) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
+  const numFinite = (v, maxAbs) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= maxAbs;
+  const numOr0 = (v) => (numOk(v, 1e12) ? v : 0);
+  function summarizeGames(list) {
+    const games = Array.isArray(list) ? list.filter(isPlainObj) : [];
+    if (!games.length) return null;
+    const lens = games.map((g) => numOr0(g.len)).sort((a, b) => a - b);
+    const total = games.length, sum = (fn) => games.reduce((a, g) => a + numOr0(fn(g)), 0);
+    const causes = dict(), presets = dict(), aborts = dict(), modeMs = dict(), gainByMode = dict(), killsByMode = dict();
+    let boostMs = 0, stalls = 0, maxStall = 0, netOutages = 0, attackStarts = 0, feasts = 0, feastGain = 0, feastBoostMs = 0;
+    for (const g of games) {
+      const cause = DEATH_CAUSES.includes(g.cause) ? g.cause : 'unknown';
+      causes[cause] = (causes[cause] || 0) + 1;
+      const sp = g.setup && g.setup.preset;
+      const presetKey = PRESET_NAMES.includes(sp) ? sp : (PRESET_NAMES.includes(g.preset) ? g.preset : 'custom');
+      presets[presetKey] = (presets[presetKey] || 0) + 1;
+      for (const k of ABORT_REASONS) if (isPlainObj(g.attackAborts) && numOk(g.attackAborts[k], 1e9)) aborts[k] = (aborts[k] || 0) + g.attackAborts[k];
+      for (const k of MODES) {
+        if (isPlainObj(g.modeMs) && numOk(g.modeMs[k], 1e9)) modeMs[k] = (modeMs[k] || 0) + g.modeMs[k];
+        if (isPlainObj(g.gainByMode) && numFinite(g.gainByMode[k], 1e9)) gainByMode[k] = (gainByMode[k] || 0) + g.gainByMode[k];
+        if (isPlainObj(g.killsByMode) && numOk(g.killsByMode[k], 1e9)) killsByMode[k] = (killsByMode[k] || 0) + g.killsByMode[k];
+      }
+      boostMs += numOr0(g.boostMs); stalls += numOr0(g.stalls); maxStall = Math.max(maxStall, numOr0(g.maxStall)); netOutages += numOr0(g.netOutages);
+      attackStarts += numOr0(g.attackStarts);
+      const fs = Array.isArray(g.feasts) ? g.feasts.filter(isPlainObj) : [];
+      feasts += fs.length;
+      for (const f of fs) { feastGain += numOr0(f.gain); feastBoostMs += numOr0(f.boost); }
+    }
+    const totalMs = Object.values(modeMs).reduce((a, b) => a + b, 0) || sum((g) => g.secs) * 1000;
+    const modePct = dict(), gainPerMin = dict();
+    for (const k of Object.keys(modeMs)) {
+      modePct[k] = totalMs > 0 ? +(100 * modeMs[k] / totalMs).toFixed(1) : 0;
+      if (modeMs[k] > 0) gainPerMin[k] = +((gainByMode[k] || 0) / (modeMs[k] / 60000)).toFixed(1);
+    }
+    const attackKills = killsByMode.ATTACK || 0;
+    return {
+      games: total, best: lens[lens.length - 1], avgLen: Math.round(sum((g) => g.len) / total), medianLen: lens[lens.length >> 1],
+      avgSecs: Math.round(sum((g) => g.secs) / total), avgKills: +(sum((g) => g.kills) / total).toFixed(1),
+      causes, presets, aborts, modeMs, modePct, gainByMode, gainPerMin, killsByMode,
+      boostMs: Math.round(boostMs), boostShare: totalMs > 0 ? +(100 * boostMs / totalMs).toFixed(1) : 0,
+      attackStarts, attackKills, attackKillsPerStart: attackStarts > 0 ? +(attackKills / attackStarts).toFixed(2) : 0,
+      stalls, maxStall: Math.round(maxStall), netOutages,
+      feasts, feastGain, feastBoostMs: Math.round(feastBoostMs),
+    };
+  }
+  function sanitizeGames(list) {
+    const out = [];
+    const src = Array.isArray(list) ? list.slice(-GAME_LIMIT * 2) : [];
+    for (const raw of src) {
+      if (!isPlainObj(raw) || !numOk(raw.len, 1e6)) continue;
+      const optNum = (v, max) => (v === undefined || v === null ? 0 : (numOk(v, max) ? v : NaN));
+      const kills = optNum(raw.kills, 1e5), secs = optNum(raw.secs, 1e7), boostMs = optNum(raw.boostMs, 1e9);
+      const stalls = optNum(raw.stalls, 1e6), maxStall = optNum(raw.maxStall, 1e9), frozen = optNum(raw.frozenAtDeath, 1e9);
+      const netOutages = optNum(raw.netOutages, 1e6), netSilence = optNum(raw.netSilenceAtDeath, 1e9), attackStarts = optNum(raw.attackStarts, 1e6);
+      const bestRank = raw.bestRank === undefined || raw.bestRank === null ? null : (numOk(raw.bestRank, 1e6) ? raw.bestRank : NaN);
+      if ([kills, secs, boostMs, stalls, maxStall, frozen, netOutages, netSilence, attackStarts].some(Number.isNaN) || Number.isNaN(bestRank)) continue;
+      const strField = (v, max, def) => (v === undefined || v === null ? def : (typeof v === 'string' ? v.slice(0, max) : null));
+      const ver = strField(raw.ver, 20, 'unknown'), causeRaw = strField(raw.cause, 24, 'unknown');
+      const atRaw = raw.at === undefined || raw.at === null ? null : (typeof raw.at === 'string' ? raw.at.slice(0, 32) : undefined);
+      if (ver === null || causeRaw === null || atRaw === undefined) continue;
+      if (raw.preset !== undefined && raw.preset !== null && typeof raw.preset !== 'string') continue;
+      const verSafe = /^[0-9A-Za-z._-]{1,20}$/.test(ver) && !['__proto__', 'constructor', 'prototype'].includes(ver) ? ver : 'unknown';
+      const cause = DEATH_CAUSES.includes(causeRaw) ? causeRaw : 'unknown';
+      const presetRaw = typeof raw.preset === 'string' ? raw.preset : '';
+      const preset = PRESET_NAMES.includes(presetRaw) ? presetRaw : undefined;
+      const at = atRaw === null ? new Date().toISOString() : atRaw;
+      let setup;
+      if (isPlainObj(raw.setup)) {
+        const sp = raw.setup.preset;
+        if (sp !== undefined && sp !== null && typeof sp !== 'string') continue;
+        setup = dict();
+        setup.preset = PRESET_NAMES.includes(sp) ? sp : 'custom';
+        if (raw.setup.AUTO_RESPAWN !== undefined && raw.setup.AUTO_RESPAWN !== null) {
+          if (typeof raw.setup.AUTO_RESPAWN !== 'boolean') continue;
+          setup.AUTO_RESPAWN = raw.setup.AUTO_RESPAWN;
+        }
+        let badSetup = false;
+        for (const k of SETUP_NUM_KEYS) {
+          const v = raw.setup[k];
+          if (v === undefined || v === null) continue;
+          if (!numOk(v, 1e6)) { badSetup = true; break; }
+          setup[k] = v;
+        }
+        if (badSetup) continue;
+      } else if (raw.setup !== undefined && raw.setup !== null) continue;
+      let trace = [];
+      if (raw.trace !== undefined && raw.trace !== null) {
+        if (!Array.isArray(raw.trace)) continue;
+        const tail = raw.trace.slice(-100);
+        if (tail.some((x) => typeof x !== 'string')) continue;
+        trace = tail.map((x) => x.slice(0, 240));
+      }
+      let timeline = [];
+      if (raw.timeline !== undefined && raw.timeline !== null) {
+        if (!Array.isArray(raw.timeline)) continue;
+        const tail = raw.timeline.slice(-200);
+        if (tail.some((x) => !numOk(x, 1e6))) continue;
+        timeline = tail.slice();
+      }
+      const normMap = (m, keys, max, signed) => {
+        const o = dict();
+        if (m === undefined || m === null) return o;
+        if (!isPlainObj(m)) return null;
+        for (const k of Object.keys(m).slice(0, 64)) {
+          if (!keys.includes(k)) continue;
+          if (!(signed ? numFinite(m[k], max) : numOk(m[k], max))) return null;
+          o[k] = m[k];
+        }
+        return o;
+      };
+      const modeMs = normMap(raw.modeMs, MODES, 1e9), gainByMode = normMap(raw.gainByMode, MODES, 1e9, true), killsByMode = normMap(raw.killsByMode, MODES, 1e5);
+      const attackAborts = normMap(raw.attackAborts, ABORT_REASONS, 1e6);
+      if (!modeMs || !gainByMode || !killsByMode || !attackAborts) continue;
+      let feastsOut = [];
+      if (raw.feasts !== undefined && raw.feasts !== null) {
+        if (!Array.isArray(raw.feasts)) continue;
+        let badFeast = false;
+        for (const f of raw.feasts.slice(-20)) {
+          if (!isPlainObj(f)) { badFeast = true; break; }
+          const vals = ['v', 'd', 'minD', 'ms', 'boost', 'gain'].map((k) => optNum(f[k], 1e9));
+          if (vals.some(Number.isNaN) || (f.endMode !== undefined && f.endMode !== null && typeof f.endMode !== 'string')) { badFeast = true; break; }
+          feastsOut.push({ v: vals[0], d: vals[1], minD: vals[2], ms: vals[3], boost: vals[4], gain: vals[5], endMode: typeof f.endMode === 'string' ? f.endMode.slice(0, 16) : '' });
+        }
+        if (badFeast) continue;
+      }
+      out.push({ ver: verSafe, len: raw.len, bestRank, kills, secs, cause, at, trace, modeMs, gainByMode, boostMs, timeline,
+        stalls, maxStall, frozenAtDeath: frozen, netOutages, netSilenceAtDeath: netSilence, preset, setup,
+        attackStarts, attackAborts, killsByMode, feasts: feastsOut });
+    }
+    return out.slice(-GAME_LIMIT);
+  }
   let stats = { games: [], best: 0 };
-  try { const sv = JSON.parse(localStorage.getItem(LS_KEY) || localStorage.getItem('slitherBotStats')); if (sv && Array.isArray(sv.games)) stats = sv; } catch (e) { /* no storage */ }
-  const saveStats = () => { try { stats.games = stats.games.slice(-40); localStorage.setItem(LS_KEY, JSON.stringify(stats)); } catch (e) { /* no storage */ } };
+  try {
+    const sv = JSON.parse(localStorage.getItem(LS_KEY) || localStorage.getItem('slitherBotStats'));
+    if (sv && Array.isArray(sv.games)) {
+      const games = sanitizeGames(sv.games);
+      stats = { games, best: Math.max(numOr0(sv.best), games.reduce((m, x) => Math.max(m, x.len), 0)) };
+    }
+  } catch (e) { /* no storage */ }
+  const saveStats = () => { try { stats.games = stats.games.slice(-GAME_LIMIT); localStorage.setItem(LS_KEY, JSON.stringify(stats)); } catch (e) { /* no storage */ } };
   let enabled = true, wasPlaying = false, gameBest = 0, gameRank = 0, gameKills = 0, gameStart = 0, deadSince = 0;
   const modeTime = { FEED: 0, FEAST: 0, EVADE: 0, PANIC: 0, ATTACK: 0, COIL: 0, ESCAPE: 0 };
   let boostMs = 0, ticks = 0, slowTicks = 0;
-  // per-game data for tuning: mode time, boost time, length timeline, length gained per mode
+  // per-game data for tuning: mode time, boost time, length timeline, length gained per mode, attack/feast telemetry
   let gMode = {}, gGain = {}, gBoost = 0, timeline = [], lastLen = 0, lastSample = 0, snap = null;
+  let gAttackStarts = 0, gAttackAborts = {}, gKillsByMode = {}, gFeasts = [], gSetup = null, gLastKills = 0, gLastAttackAt = -1e9, gWasAttacking = false, gLastAttackTarget = null, gSeenAbort = null;
   const MODE_CODE = { FEED: 'F', FEAST: 'K', EVADE: 'E', PANIC: 'P', ATTACK: 'A', COIL: 'C', ESCAPE: 'X' };
   let fEp = null;
   const feasts = [];
+  const recordFeast = (endMode) => {
+    if (!fEp) return;
+    const ep = { v: fEp.v, d: fEp.d, minD: fEp.minD, ms: Math.round(fEp.lastT - fEp.t), boost: Math.round(fEp.boost),
+      gain: Math.round((fEp.lastLen == null ? fEp.len : fEp.lastLen) - fEp.len), endMode: endMode || 'unknown' };
+    feasts.push(ep); if (feasts.length > 40) feasts.shift();
+    gFeasts.push(ep); if (gFeasts.length > 20) gFeasts.shift();
+    fEp = null;
+  };
   let hookedWs = null, lastNetMsg = 0, netOutages = 0, netSilence = 0;
   let lastXY = null, frozenMs = 0, stalls = 0, maxStall = 0;
   const trace = [];   // "mode boost nearestBody nearestHead myWidth turn distFromCentre cover% free% wrap% | headBearing headAimOff headLen headSpeedRatio myAng myLen"
@@ -1005,11 +1158,13 @@
     let st = readState();
     if (!st) {
       if (wasPlaying) {
+        recordFeast('death');
         const cause = deathCause(snap);
         stats.games.push({ ver: VERSION, len: gameBest, bestRank: gameRank || null, kills: gameKills, secs: Math.round((tNow - gameStart) / 1000), cause,
-          trace: trace.slice(-100), at: new Date().toISOString(),
+          trace: trace.slice(-100), at: new Date().toISOString(), preset: gSetup && gSetup.preset, setup: gSetup,
           modeMs: gMode, gainByMode: gGain, boostMs: gBoost, timeline, stalls, maxStall, frozenAtDeath: frozenMs, netOutages,
-          netSilenceAtDeath: Math.round(netSilence) });
+          netSilenceAtDeath: Math.round(netSilence), attackStarts: gAttackStarts, attackAborts: gAttackAborts, killsByMode: gKillsByMode,
+          feasts: gFeasts.slice(-20) });
         netOutages = 0; stalls = 0; maxStall = 0; frozenMs = 0; snap = null; lastXY = null; fEp = null;
         saveStats();
         console.log('[SlitherMind] died — length', gameBest, 'kills', gameKills, 'cause', cause);
@@ -1026,6 +1181,9 @@
     if (!wasPlaying) {
       wasPlaying = true; gameBest = 0; gameRank = 0; gameKills = 0; gameStart = tNow; trace.length = 0;
       gMode = {}; gGain = {}; gBoost = 0; timeline = []; lastLen = st.len; lastSample = 0;
+      gAttackStarts = 0; gAttackAborts = {}; gKillsByMode = {}; gFeasts = []; gLastKills = st.kills || 0; gLastAttackAt = -1e9; gWasAttacking = false; gLastAttackTarget = null; gSeenAbort = null;
+      if (fEp) recordFeast('new_game');
+      gSetup = snapshotSetup();
       lastTheta = null; attackOrder = null; lastAbort = null; skipUntil.clear(); evadeHoldUntil = 0; attackCooldownUntil = 0; coilUntil = 0; nbHist.length = 0; tracks.clear(); lastInfo = null;
       st = readState();   // fresh tracks for the new game: no hunter memory from the last round
     }
@@ -1046,6 +1204,21 @@
 
     const t0 = performance.now();
     const d = decide(st);
+    if (d.mode === 'ATTACK') {
+      if (!gWasAttacking || gLastAttackTarget !== d.targetId) gAttackStarts++;
+      gWasAttacking = true; gLastAttackTarget = d.targetId; gLastAttackAt = tNow;
+    } else { gWasAttacking = false; gLastAttackTarget = null; }
+    if (lastAbort && lastAbort !== gSeenAbort) {
+      const reason = lastAbort.reason || 'unknown';
+      gAttackAborts[reason] = (gAttackAborts[reason] || 0) + 1;
+      gSeenAbort = lastAbort;
+    }
+    const dk = (st.kills || 0) - gLastKills;
+    if (dk > 0) {
+      const km = tNow - gLastAttackAt <= 1500 ? 'ATTACK' : d.mode;
+      gKillsByMode[km] = (gKillsByMode[km] || 0) + dk;
+      gLastKills = st.kills || 0;
+    }
     lastTheta = d.theta; lastMode = d.mode;
     lastInfo = { mode: d.mode, strat: d.strat || null, boost: d.boost, hunters: d.hunters || 0, freeFrac: d.freeFrac, cover: d.cover, enclosed: d.enclosed,
       intent: d.intent || d.mode, targetId: d.targetId == null ? null : d.targetId, abort: d.abort || null };
@@ -1077,13 +1250,9 @@
       netSilence > 150 ? 'NET' + Math.round(netSilence) : ''].join(' '));
     if (trace.length > 120) trace.shift();
     // feast episodes: value/distance at start, closest approach, boost spent, length gained
-    if (d.mode === 'FEAST' && !fEp) fEp = { v: d.fv, d: d.fd, len: st.len, t: tNow, boost: 0, minD: d.fd };
-    if (fEp && d.mode === 'FEAST') { fEp.minD = Math.min(fEp.minD, d.fd); if (d.boost) fEp.boost += dtMs; fEp.lastT = tNow; }
-    if (fEp && d.mode !== 'FEAST' && tNow - fEp.lastT > 1500) {
-      feasts.push({ v: fEp.v, d: fEp.d, minD: fEp.minD, ms: Math.round(fEp.lastT - fEp.t), boost: fEp.boost, gain: st.len - fEp.len, endMode: d.mode });
-      if (feasts.length > 40) feasts.shift();
-      fEp = null;
-    }
+    if (d.mode === 'FEAST' && !fEp) fEp = { v: d.fv, d: d.fd, len: st.len, t: tNow, boost: 0, minD: d.fd, lastT: tNow, lastLen: st.len };
+    if (fEp && d.mode === 'FEAST') { fEp.minD = Math.min(fEp.minD, d.fd); if (d.boost) fEp.boost += dtMs; fEp.lastT = tNow; fEp.lastLen = st.len; }
+    if (fEp && d.mode !== 'FEAST' && tNow - fEp.lastT > 1500) recordFeast(d.mode);
     modeTime[d.mode] = (modeTime[d.mode] || 0) + dtMs;
     gMode[d.mode] = (gMode[d.mode] || 0) + dtMs;
     if (d.boost) gBoost += dtMs;
@@ -1145,6 +1314,11 @@
     }
   } catch (e) { /* no storage */ }
   const saveCfg = () => { try { const o = { preset: activePreset }; for (const k in DEFAULTS) o[k] = CFG[k]; localStorage.setItem(CFG_KEY, JSON.stringify(o)); } catch (e) { /* no storage */ } };
+  const snapshotSetup = () => {
+    const o = { preset: activePreset, AUTO_RESPAWN: CFG.AUTO_RESPAWN };
+    for (const s of SLIDERS) o[s.k] = CFG[s.k];
+    return o;
+  };
 
   const MODE_COLOR = { FEED: '#1fae6b', FEAST: '#12a8d4', ATTACK: '#e5484d', EVADE: '#e6a23c', ESCAPE: '#ff6b35', COIL: '#8a63ff', PANIC: '#e93d82' };
   const style = document.createElement('style');
@@ -1217,7 +1391,7 @@
   <label class="switch" title="bot on/off"><input type="checkbox" data-t="bot">Bot</label>
   <label class="switch" title="click Play after death"><input type="checkbox" data-t="resp">Auto respawn</label>
  </div>
- <div class="sec btns"><button data-b="def">Defaults</button><button data-b="rep">Report</button><button data-b="clr">Clear stats</button></div>
+ <div class="sec btns"><button data-b="def">Defaults</button><button data-b="rep">Report</button><button data-b="exp" title="Download saved runs as JSON">Export</button><button data-b="clr">Clear stats</button></div>
 </div>`;
   document.body.appendChild(panel);
   for (const ev of ['mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'wheel', 'contextmenu', 'keydown', 'keyup',
@@ -1285,6 +1459,25 @@
     const r = api.report();
     F.note.textContent = r ? `report: ${r.all.games} runs, avg ${r.all.avgLen}, best ${r.all.best} (table in console)` : 'no games saved yet';
     noteHoldUntil = performance.now() + 6000; e.target.blur();
+  });
+  panel.querySelector('[data-b=exp]').addEventListener('click', (e) => {
+    const api = W.slitherMind || W.slitherBot;
+    let msg = 'no runs to export';
+    if (stats.games.length) {
+      try {
+        const blob = new Blob([api.exportStats()], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'slithermind-stats-' + new Date().toISOString().slice(0, 10) + '.json'; a.style.display = 'none';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        msg = `exported ${stats.games.length} runs as JSON`;
+      } catch (err) {
+        msg = 'export failed — JSON printed to console';
+        try { console.log(api.exportStats()); } catch (e2) { /* ignore */ }
+      }
+    }
+    F.note.textContent = msg; noteHoldUntil = performance.now() + 4000; e.target.blur();
   });
   let clearArmed = 0, clearResetTimer = 0;
   panel.querySelector('[data-b=clr]').addEventListener('click', (e) => {   // two clicks within 3 s, no blocking dialog
@@ -1361,25 +1554,46 @@
     applyPreset(key) { return applyPreset(key); },
     get game() { return { modeMs: gMode, gainByMode: gGain, boostMs: gBoost, timeline }; },   // current game's tuning data
     report() {
-      const g = stats.games;
+      const g = stats.games.filter(isPlainObj);
       if (!g.length) { console.log('[SlitherMind] no games saved yet'); return null; }
-      const sum = (list) => {
-        const lens = list.map((x) => x.len).sort((a, b) => a - b);
-        const causes = {};
-        for (const x of list) causes[x.cause || 'unknown'] = (causes[x.cause || 'unknown'] || 0) + 1;
-        return {
-          games: list.length, best: lens[lens.length - 1],
-          avgLen: Math.round(lens.reduce((a, b) => a + b, 0) / lens.length), medianLen: lens[lens.length >> 1],
-          avgSecs: Math.round(list.reduce((a, b) => a + (b.secs || 0), 0) / list.length),
-          avgKills: +(list.reduce((a, b) => a + (b.kills || 0), 0) / list.length).toFixed(1), causes,
-        };
-      };
-      const byVersion = {};
-      for (const x of g) (byVersion[x.ver || 'old'] = byVersion[x.ver || 'old'] || []).push(x);
-      const out = { all: sum(g) };
-      for (const v of Object.keys(byVersion)) out['v' + v] = sum(byVersion[v]);
-      console.table(Object.fromEntries(Object.entries(out).map(([k, s]) => [k, { games: s.games, best: s.best, avgLen: s.avgLen, medianLen: s.medianLen, avgSecs: s.avgSecs, avgKills: s.avgKills }])));
+      const out = { all: summarizeGames(g), byPreset: dict() };
+      const byVersion = dict(), byPresetGames = dict();
+      for (const x of g) {
+        const vk = x.ver || 'old';
+        (byVersion[vk] || (byVersion[vk] = [])).push(x);
+        const sp = x.setup && x.setup.preset;
+        const p = PRESET_NAMES.includes(sp) ? sp : (PRESET_NAMES.includes(x.preset) ? x.preset : 'custom');
+        (byPresetGames[p] || (byPresetGames[p] = [])).push(x);
+      }
+      for (const v of Object.keys(byVersion)) out['v' + v] = summarizeGames(byVersion[v]);
+      for (const p of Object.keys(byPresetGames)) out.byPreset[p] = summarizeGames(byPresetGames[p]);
+      const cols = (s) => ({ games: s.games, best: s.best, avgLen: s.avgLen, medianLen: s.medianLen, avgSecs: s.avgSecs, avgKills: s.avgKills,
+        attackStarts: s.attackStarts, attackKills: s.attackKills, killsPerStart: s.attackKillsPerStart, boostShare: s.boostShare, feasts: s.feasts, stalls: s.stalls });
+      const rows = dict();
+      for (const k of Object.keys(out)) if (k !== 'byPreset') rows[k] = cols(out[k]);
+      for (const p of Object.keys(out.byPreset)) rows['preset:' + p] = cols(out.byPreset[p]);
+      console.table(rows);
+      const a = out.all;
+      console.log('[SlitherMind] deaths:', a.causes, '| aborts:', a.aborts);
+      console.log('[SlitherMind] time share %:', a.modePct, '| length gain/min by mode:', a.gainPerMin, '| kills by mode:', a.killsByMode);
+      console.log('[SlitherMind] export/import: slitherMind.exportStats() / slitherMind.importStats(json)');
       return out;
+    },
+    exportStats() {
+      return JSON.stringify({ format: 'slithermind-stats', formatVersion: 1, exportedAt: new Date().toISOString(), version: VERSION, stats: { best: stats.best, games: stats.games } }, null, 2);
+    },
+    importStats(raw) {
+      let parsed;
+      try { parsed = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { throw new Error('invalid JSON'); }
+      const incoming = parsed && parsed.stats ? parsed.stats.games : parsed && parsed.games;
+      if (!Array.isArray(incoming)) throw new Error('no games array');
+      const clean = sanitizeGames(incoming);
+      if (incoming.length && !clean.length) throw new Error('no valid games');
+      stats.games = clean.slice(-GAME_LIMIT);
+      stats.best = stats.games.reduce((m, x) => Math.max(m, numOr0(x.len)), 0);
+      avgCache = -1;
+      saveStats();
+      return { games: stats.games.length, best: stats.best };
     },
     clearStats() { stats.games.length = 0; stats.best = 0; saveStats(); },
     get boostMs() { return boostMs; },

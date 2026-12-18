@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SlitherMind AI
 // @namespace    https://github.com/CRZX1337/slithermind
-// @version      2.1.0
+// @version      2.2.0
 // @description  Standalone slither.io AI with an intent-based planner, committed aggressive attacks, hunter tracking, food route planner, preset playstyles and a compact control panel.
 // @author       CRZX1337
 // @license      MIT
